@@ -1,0 +1,788 @@
+<Layouts.app flash={@flash} current_user={@current_user}>
+  <!-- Trip Not Found Error Page -->
+  <div :if={@trip_not_found} class="min-h-[60vh] flex items-center justify-center px-4">
+    <div class="text-center max-w-md">
+      <div class="mb-6 flex justify-center">
+        <div class="size-24 rounded-full bg-error/10 flex items-center justify-center">
+          <.icon name="hero-exclamation-triangle" class="size-12 text-error" />
+        </div>
+      </div>
+
+      <h1 class="text-4xl font-bold mb-4">Trip Not Found</h1>
+
+      <p class="text-base-content/70 mb-8">
+        The trip you're looking for doesn't exist or has been removed.
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <.link navigate={~p"/trips"} class="btn btn-primary">
+          <.icon name="hero-magnifying-glass" class="size-5 mr-2" /> Browse All Trips
+        </.link>
+        <.link navigate={~p"/"} class="btn btn-ghost">
+          <.icon name="hero-home" class="size-5 mr-2" /> Back to Home
+        </.link>
+      </div>
+    </div>
+  </div>
+  <!-- Normal Trip Details Page -->
+  <div :if={!@trip_not_found} class="max-w-4xl mx-auto py-8 px-4">
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold">{@trip.source_city} → {@trip.destination_city}</h1>
+
+      <p class="text-base-content/70 mt-2">{@trip.transportation_mean |> String.capitalize()}</p>
+    </div>
+
+    <div class="card bg-base-100 shadow-xl overflow-hidden">
+      <div
+        :if={@gallery_images != []}
+        class="relative bg-base-200 carousel"
+        role="region"
+        aria-label="Trip image carousel"
+      >
+        <figure class="relative">
+          <img
+            src={Enum.at(@gallery_images, @selected_image_index)}
+            alt="Trip image"
+            class="w-full h-96 object-cover transition-all duration-500"
+          />
+        </figure>
+
+        <div
+          :if={length(@gallery_images) > 1}
+          class="absolute inset-0 flex items-center justify-between px-4"
+        >
+          <button
+            type="button"
+            class="btn btn-circle btn-ghost bg-base-100/80 hover:bg-base-100 prev"
+            phx-click="prev_image"
+            aria-label="Previous image"
+          >
+            <.icon name="hero-chevron-left-mini" class="w-6 h-6" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-circle btn-ghost bg-base-100/80 hover:bg-base-100 next"
+            phx-click="next_image"
+            aria-label="Next image"
+          >
+            <.icon name="hero-chevron-right-mini" class="w-6 h-6" />
+          </button>
+        </div>
+
+        <div
+          :if={length(@gallery_images) > 1}
+          class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-base-100/80 backdrop-blur rounded-full px-4 py-2 shadow-md"
+        >
+          <button
+            :for={{_image, index} <- Enum.with_index(@gallery_images)}
+            type="button"
+            class={[
+              "size-3 rounded-full transition",
+              if(index == @selected_image_index,
+                do: "bg-primary",
+                else: "bg-base-300 hover:bg-base-200"
+              )
+            ]}
+            phx-click="select_image"
+            phx-value-index={index}
+            aria-label={"View image #{index + 1}"}
+          />
+        </div>
+      </div>
+
+      <div
+        :if={@gallery_images == []}
+        class={[
+          "w-full h-64 flex flex-col items-center justify-center gap-4 text-white text-center px-6",
+          @gallery_placeholder.gradient_classes
+        ]}
+      >
+        <div class="flex items-center justify-center size-20 rounded-full bg-white/15 backdrop-blur">
+          <.icon name={@gallery_placeholder.icon} class="size-10" />
+        </div>
+
+        <div>
+          <p class="text-xl font-semibold tracking-wide">{@gallery_placeholder.label}</p>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <h3 class="font-semibold text-lg mb-2">Trip Information</h3>
+
+            <p><strong>Price:</strong> €{Decimal.to_string(@trip.price)}</p>
+
+            <p>
+              <strong>CO₂ Emissions:</strong> {Decimal.to_string(@trip.co2_degree)} kg per passenger
+            </p>
+
+            <p><strong>Duration:</strong> {@trip.duration_days} days</p>
+
+            <p>
+              <strong>Available Seats:</strong> {@trip.available_tickets - @trip.sold_tickets} / {@trip.available_tickets}
+            </p>
+          </div>
+
+          <div>
+            <h3 class="font-semibold text-lg mb-2">Schedule</h3>
+
+            <p>
+              <strong>Departure:</strong> {Calendar.strftime(@trip.departure_date, "%B %d, %Y")}
+            </p>
+
+            <p><strong>Arrival:</strong> {Calendar.strftime(@trip.arrival_date, "%B %d, %Y")}</p>
+          </div>
+        </div>
+
+        <div class="card-actions justify-end mt-6 gap-3 items-center flex-wrap">
+          <%= if @can_return do %>
+            <button
+              type="button"
+              phx-click="return_ticket"
+              phx-disable-with="Processing..."
+              class="btn btn-warning"
+              id="return-ticket-button"
+            >
+              <.icon name="hero-arrow-path" class="w-5 h-5 mr-2" /> Return Ticket
+            </button>
+          <% end %>
+
+          <%= if @can_purchase do %>
+            <%= if @available_tickets == 0 do %>
+              <span class="badge badge-error gap-2">
+                <.icon name="hero-x-circle" class="w-4 h-4" /> Sold Out
+              </span>
+            <% else %>
+              <%= if @has_ticket do %>
+                <span
+                  class="badge badge-success gap-2 text-sm px-4 py-3"
+                  id="already-purchased-badge"
+                >
+                  <.icon name="hero-check-circle" class="w-5 h-5" />
+                  You already have a ticket for this trip
+                </span>
+              <% else %>
+                <div class="w-full space-y-4">
+                  <!-- Points Redemption Section -->
+                  <%= if @user_loyalty_points > 0 do %>
+                    <div class="card bg-base-200 shadow-md">
+                      <div class="card-body p-4">
+                        <div class="flex items-center justify-between mb-3">
+                          <div class="flex items-center gap-2">
+                            <.icon name="hero-gift" class="w-5 h-5 text-primary" />
+                            <span class="font-semibold">Redeem Loyalty Points</span>
+                          </div>
+                          <div class="badge badge-primary">
+                            {@user_loyalty_points} points available
+                          </div>
+                        </div>
+
+                        <%= if @points_to_redeem == 0 do %>
+                          <div class="flex flex-col gap-2">
+                            <p class="text-sm text-base-content/70 mb-2">
+                              1 point = €1 discount. Redeem all points for maximum savings.
+                            </p>
+                            <button
+                              type="button"
+                              phx-click="redeem_points"
+                              class="btn btn-primary w-full"
+                              id="redeem-points-button"
+                            >
+                              <.icon name="hero-gift" class="w-5 h-5 mr-2" />
+                              Redeem All Points ({@user_loyalty_points} points)
+                            </button>
+                          </div>
+                        <% else %>
+                          <div class="space-y-3">
+                            <div class="alert alert-success">
+                              <div class="flex items-center justify-between w-full">
+                                <span class="font-semibold">
+                                  Redeeming {@points_to_redeem} points
+                                </span>
+                                <span class="text-lg">
+                                  Discount: €{Decimal.to_string(Decimal.new(@points_to_redeem))}
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              phx-click="unredeem_points"
+                              class="btn btn-ghost btn-sm w-full"
+                              id="unredeem-points-button"
+                            >
+                              <.icon name="hero-x-mark" class="w-4 h-4 mr-2" />
+                              Cancel Redemption
+                            </button>
+                          </div>
+                        <% end %>
+                      </div>
+                    </div>
+                  <% end %>
+
+                  <!-- Price Summary -->
+                  <div class="card bg-base-100 border-2 border-primary/20">
+                    <div class="card-body p-4">
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <p class="text-sm text-base-content/70">Original Price</p>
+                          <p class="text-lg font-semibold">€{Decimal.to_string(@trip.price)}</p>
+                        </div>
+                        <%= if @points_to_redeem > 0 do %>
+                          <div class="text-center">
+                            <p class="text-sm text-base-content/70">Discount</p>
+                            <p class="text-lg font-semibold text-error">
+                              -€{Decimal.to_string(Decimal.new(@points_to_redeem))}
+                            </p>
+                          </div>
+                        <% end %>
+                        <div class="text-right">
+                          <p class="text-sm text-base-content/70">Final Price</p>
+                          <p class="text-2xl font-bold text-primary">
+                            €{Decimal.to_string(@final_price)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Purchase Button -->
+                  <button
+                    type="button"
+                    phx-click="purchase_ticket"
+                    phx-disable-with="Processing..."
+                    class="btn btn-success w-full"
+                    id="purchase-ticket-button"
+                  >
+                    <.icon name="hero-ticket" class="w-5 h-5 mr-2" /> Purchase Ticket
+                  </button>
+                </div>
+              <% end %>
+            <% end %>
+          <% end %>
+
+          <%= if @can_edit do %>
+            <.link navigate={~p"/trips/#{@trip.id}/edit"} class="btn btn-primary">Edit</.link>
+          <% else %>
+            <span
+              id="edit-disabled-indicator"
+              class="badge badge-outline text-sm px-3 py-2 border-dashed"
+            >
+              Editing disabled
+            </span>
+          <% end %>
+
+          <%= if @can_delete do %>
+            <button
+              type="button"
+              phx-click="delete"
+              phx-value-id={@trip.id}
+              phx-hook="ConfirmDelete"
+              class="btn btn-error"
+              id="delete-trip-button"
+            >
+              Delete
+            </button>
+          <% end %>
+          <.link navigate={~p"/"} class="btn btn-ghost">Back to Home</.link>
+        </div>
+      </div>
+    </div>
+    <!-- Reviews Section -->
+    <div class="mt-8">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-2xl font-bold">Reviews & Ratings</h2>
+        <%= if @average_rating do %>
+          <div class="flex items-center gap-3">
+            <div class="rating rating-md">
+              <%= for i <- 1..5 do %>
+                <%= if i <= trunc(@average_rating) do %>
+                  <.icon name="hero-star-solid" class="w-6 h-6 text-warning" />
+                <% else %>
+                  <.icon name="hero-star" class="w-6 h-6 text-base-content/20" />
+                <% end %>
+              <% end %>
+            </div>
+            <div class="text-right">
+              <div class="text-xl font-bold">{@average_rating}</div>
+              <div class="text-sm text-base-content/60">
+                {@review_count} {if @review_count == 1, do: "review", else: "reviews"}
+              </div>
+            </div>
+          </div>
+        <% end %>
+      </div>
+      <!-- User's Review Submission Form -->
+      <%= if @can_review and is_nil(@existing_review) do %>
+        <div class="card bg-base-100 shadow-xl mb-6">
+          <div class="card-body">
+            <h3 class="card-title text-lg">Share Your Experience</h3>
+            <!-- Display any error messages -->
+            <%= if @review_error do %>
+              <div class="alert alert-error mb-4" role="alert" id="review-error">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="stroke-current shrink-0 h-6 w-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <span>{@review_error}</span>
+              </div>
+            <% end %>
+            <%= if live_flash(@flash, :info) do %>
+              <div class="alert alert-success mb-4" role="alert">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="stroke-current shrink-0 h-6 w-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <span>{live_flash(@flash, :info)}</span>
+              </div>
+            <% end %>
+
+            <form phx-submit="submit_review" class="space-y-4">
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text font-semibold">Rating *</span>
+                </label>
+
+                <select
+                  name="rating"
+                  id="review_rating"
+                  class="select select-bordered w-full max-w-xs"
+                  required
+                >
+                  <option value="">Select rating</option>
+                  <option value="5">★★★★★ (5 stars - Excellent)</option>
+                  <option value="4">★★★★☆ (4 stars - Very Good)</option>
+                  <option value="3">★★★☆☆ (3 stars - Good)</option>
+                  <option value="2">★★☆☆☆ (2 stars - Fair)</option>
+                  <option value="1">★☆☆☆☆ (1 star - Poor)</option>
+                </select>
+              </div>
+
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text font-semibold">Review (Optional)</span>
+                </label>
+
+                <textarea
+                  name="review_text"
+                  id="review_text"
+                  class="textarea textarea-bordered h-24"
+                  placeholder="Tell us about your experience..."
+                  maxlength="1000"
+                ></textarea>
+
+                <label class="label">
+                  <span class="label-text-alt text-base-content/60">
+                    Maximum 1000 characters
+                  </span>
+                </label>
+              </div>
+
+              <div class="card-actions justify-end">
+                <button type="submit" class="btn btn-primary" id="submit-review-btn">
+                  <.icon name="hero-star" class="w-5 h-5 mr-2" /> Submit Review
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      <% end %>
+      <!-- User's Existing Review -->
+      <%= if @existing_review do %>
+        <%= if @editing_review_id == @existing_review.id do %>
+          <!-- Edit Review Form -->
+          <div class="card bg-base-100 shadow-xl mb-6 border-2 border-primary">
+            <div class="card-body">
+              <h3 class="card-title text-lg mb-4">Edit Your Review</h3>
+
+              <%= if @review_error do %>
+                <div class="alert alert-error mb-4" role="alert" id="review-error">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="stroke-current shrink-0 h-6 w-6"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <span>{@review_error}</span>
+                </div>
+              <% end %>
+
+              <form
+                phx-submit="update_review"
+                phx-value-review_id={@existing_review.id}
+                class="space-y-4"
+                id={"edit-review-form-#{@existing_review.id}"}
+              >
+                <div class="form-control">
+                  <label class="label">
+                    <span class="label-text font-semibold">Rating *</span>
+                  </label>
+
+                  <select
+                    name="rating"
+                    id={"edit_review_rating_#{@existing_review.id}"}
+                    class="select select-bordered w-full max-w-xs"
+                    required
+                  >
+                    <option value="5" selected={@existing_review.rating == 5}>
+                      ★★★★★ (5 stars - Excellent)
+                    </option>
+                    <option value="4" selected={@existing_review.rating == 4}>
+                      ★★★★☆ (4 stars - Very Good)
+                    </option>
+                    <option value="3" selected={@existing_review.rating == 3}>
+                      ★★★☆☆ (3 stars - Good)
+                    </option>
+                    <option value="2" selected={@existing_review.rating == 2}>
+                      ★★☆☆☆ (2 stars - Fair)
+                    </option>
+                    <option value="1" selected={@existing_review.rating == 1}>
+                      ★☆☆☆☆ (1 star - Poor)
+                    </option>
+                  </select>
+                </div>
+
+                <div class="form-control">
+                  <label class="label">
+                    <span class="label-text font-semibold">Review (Optional)</span>
+                  </label>
+
+                  <textarea
+                    name="review_text"
+                    id={"edit_review_text_#{@existing_review.id}"}
+                    class="textarea textarea-bordered h-24"
+                    placeholder="Tell us about your experience..."
+                    maxlength="1000"
+                  >{@existing_review.review_text || ""}</textarea>
+
+                  <label class="label">
+                    <span class="label-text-alt text-base-content/60">
+                      Maximum 1000 characters
+                    </span>
+                  </label>
+                </div>
+
+                <div class="card-actions justify-end">
+                  <button
+                    type="button"
+                    phx-click="cancel_edit_review"
+                    class="btn btn-ghost"
+                    id={"cancel-edit-review-btn-#{@existing_review.id}"}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    id={"update-review-btn-#{@existing_review.id}"}
+                  >
+                    <.icon name="hero-check" class="w-5 h-5 mr-2" /> Update Review
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        <% else %>
+          <!-- Display Review -->
+          <div class="card bg-base-100 shadow-xl mb-6 border-2 border-primary">
+            <div class="card-body">
+              <div class="flex items-center justify-between">
+                <h3 class="card-title text-lg">Your Review</h3>
+
+                <div class="flex items-center gap-2">
+                  <div class="badge badge-primary gap-2">
+                    <.icon name="hero-star-solid" class="w-4 h-4" /> {@existing_review.rating}/5
+                  </div>
+                  <button
+                    phx-click="edit_review"
+                    phx-value-review_id={@existing_review.id}
+                    class="btn btn-sm btn-outline"
+                    id={"edit-review-btn-#{@existing_review.id}"}
+                  >
+                    <.icon name="hero-pencil" class="w-4 h-4 mr-1" /> Edit
+                  </button>
+                  <button
+                    phx-click="delete_review"
+                    phx-value-review_id={@existing_review.id}
+                    class="btn btn-sm btn-error btn-outline"
+                    id={"delete-review-btn-#{@existing_review.id}"}
+                    data-confirm="Are you sure you want to delete this review?"
+                  >
+                    <.icon name="hero-trash" class="w-4 h-4 mr-1" /> Delete
+                  </button>
+                </div>
+              </div>
+
+              <%= if @existing_review.review_text do %>
+                <p class="text-base-content/80 mt-2">{@existing_review.review_text}</p>
+              <% end %>
+
+              <div class="text-sm text-base-content/60 mt-2">
+                Reviewed on {Calendar.strftime(@existing_review.inserted_at, "%B %d, %Y")}
+              </div>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+      <!-- All Reviews Display -->
+      <%= if @all_reviews != [] do %>
+        <div class="space-y-4">
+          <h3 class="text-xl font-semibold">
+            All Reviews ({length(@all_reviews)})
+          </h3>
+
+          <%= for review <- @all_reviews do %>
+            <%= if @editing_review_id == review.id && review.user_id == @current_user.id do %>
+              <!-- Edit Review Form in All Reviews -->
+              <div class="card bg-base-100 shadow-lg border-2 border-primary">
+                <div class="card-body">
+                  <h4 class="font-semibold mb-4">Edit Your Review</h4>
+
+                  <%= if @review_error do %>
+                    <div class="alert alert-error mb-4" role="alert" id="review-error">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        class="stroke-current shrink-0 h-6 w-6"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+                        />
+                      </svg>
+                      <span>{@review_error}</span>
+                    </div>
+                  <% end %>
+
+                  <form
+                    phx-submit="update_review"
+                    phx-value-review_id={review.id}
+                    class="space-y-4"
+                    id={"edit-review-form-all-#{review.id}"}
+                  >
+                    <div class="form-control">
+                      <label class="label">
+                        <span class="label-text font-semibold">Rating *</span>
+                      </label>
+
+                      <select
+                        name="rating"
+                        id={"edit_review_rating_all_#{review.id}"}
+                        class="select select-bordered w-full max-w-xs"
+                        required
+                      >
+                        <option value="5" selected={review.rating == 5}>
+                          ★★★★★ (5 stars - Excellent)
+                        </option>
+                        <option value="4" selected={review.rating == 4}>
+                          ★★★★☆ (4 stars - Very Good)
+                        </option>
+                        <option value="3" selected={review.rating == 3}>
+                          ★★★☆☆ (3 stars - Good)
+                        </option>
+                        <option value="2" selected={review.rating == 2}>
+                          ★★☆☆☆ (2 stars - Fair)
+                        </option>
+                        <option value="1" selected={review.rating == 1}>
+                          ★☆☆☆☆ (1 star - Poor)
+                        </option>
+                      </select>
+                    </div>
+
+                    <div class="form-control">
+                      <label class="label">
+                        <span class="label-text font-semibold">Review (Optional)</span>
+                      </label>
+
+                      <textarea
+                        name="review_text"
+                        id={"edit_review_text_all_#{review.id}"}
+                        class="textarea textarea-bordered h-24"
+                        placeholder="Tell us about your experience..."
+                        maxlength="1000"
+                      >{review.review_text || ""}</textarea>
+
+                      <label class="label">
+                        <span class="label-text-alt text-base-content/60">
+                          Maximum 1000 characters
+                        </span>
+                      </label>
+                    </div>
+
+                    <div class="card-actions justify-end">
+                      <button
+                        type="button"
+                        phx-click="cancel_edit_review"
+                        class="btn btn-ghost"
+                        id={"cancel-edit-review-btn-all-#{review.id}"}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-primary"
+                        id={"update-review-btn-all-#{review.id}"}
+                      >
+                        <.icon name="hero-check" class="w-5 h-5 mr-2" /> Update Review
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            <% else %>
+              <!-- Display Review -->
+              <div class="card bg-base-100 shadow-lg">
+                <div class="card-body">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <div class="avatar placeholder">
+                        <div class="bg-neutral text-neutral-content rounded-full w-10">
+                          <span class="text-lg">
+                            {review.user.name |> String.first() |> String.upcase()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <p class="font-semibold">{review.user.name} {review.user.last_name}</p>
+
+                        <p class="text-sm text-base-content/60">
+                          {Calendar.strftime(review.inserted_at, "%B %d, %Y")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <div class="rating rating-sm">
+                        <%= for i <- 1..5 do %>
+                          <%= if i <= review.rating do %>
+                            <.icon name="hero-star-solid" class="w-5 h-5 text-warning" />
+                          <% else %>
+                            <.icon name="hero-star" class="w-5 h-5 text-base-content/20" />
+                          <% end %>
+                        <% end %>
+                      </div>
+
+                      <%= if review.user_id == @current_user.id do %>
+                        <button
+                          phx-click="edit_review"
+                          phx-value-review_id={review.id}
+                          class="btn btn-xs btn-outline"
+                          id={"edit-review-btn-all-#{review.id}"}
+                        >
+                          <.icon name="hero-pencil" class="w-3 h-3" />
+                        </button>
+                        <button
+                          phx-click="delete_review"
+                          phx-value-review_id={review.id}
+                          class="btn btn-xs btn-error btn-outline"
+                          id={"delete-review-btn-all-#{review.id}"}
+                          data-confirm="Are you sure you want to delete this review?"
+                        >
+                          <.icon name="hero-trash" class="w-3 h-3" />
+                        </button>
+                      <% end %>
+                    </div>
+                  </div>
+
+                  <%= if review.review_text do %>
+                    <p class="text-base-content/80 mt-3">{review.review_text}</p>
+                  <% end %>
+                </div>
+              </div>
+            <% end %>
+          <% end %>
+        </div>
+      <% else %>
+        <div class="text-center py-8 text-base-content/60">
+          <.icon name="hero-chat-bubble-left-right" class="w-12 h-12 mx-auto mb-2 opacity-50" />
+          <p>No reviews yet. Be the first to review this trip!</p>
+        </div>
+      <% end %>
+    </div>
+    <!-- Similar Trips Recommendations -->
+    <%= if @similar_trips != [] do %>
+      <div class="mt-8">
+        <h2 class="text-2xl font-bold mb-4">Similar Trips You Might Like</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <%= for trip <- @similar_trips do %>
+            <div
+              class="card bg-base-100 shadow-lg hover:shadow-xl transition-shadow"
+              id={"similar-trip-#{trip.id}"}
+            >
+              <%= if trip.main_picture do %>
+                <figure class="h-32 overflow-hidden">
+                  <img
+                    src={trip.main_picture}
+                    alt={trip.destination_city}
+                    class="w-full h-full object-cover"
+                  />
+                </figure>
+              <% else %>
+                <figure class="h-32 bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center">
+                  <.icon name="hero-map-pin" class="size-8 text-base-content/30" />
+                </figure>
+              <% end %>
+
+              <div class="card-body p-4">
+                <h3 class="card-title text-sm">{trip.source_city} → {trip.destination_city}</h3>
+
+                <div class="text-xs text-base-content/70 space-y-1">
+                  <p><strong>Price:</strong> €{Decimal.to_string(trip.price)}</p>
+
+                  <p><strong>Duration:</strong> {trip.duration_days} days</p>
+
+                  <p>
+                    <strong>Departure:</strong> {Calendar.strftime(
+                      trip.departure_date,
+                      "%b %d, %Y"
+                    )}
+                  </p>
+                </div>
+
+                <div class="card-actions justify-end mt-2">
+                  <.link
+                    navigate={~p"/trips/#{trip.id}"}
+                    class="btn btn-primary btn-xs"
+                    id={"view-similar-#{trip.id}"}
+                  >
+                    View
+                  </.link>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</Layouts.app>

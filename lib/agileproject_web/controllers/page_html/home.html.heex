@@ -1,0 +1,133 @@
+<Layouts.app flash={@flash} current_user={@current_user}>
+  <div class="space-y-8">
+    <%= if @current_user do %>
+      <div class="flex justify-between items-center">
+        <div>
+          <h1 class="text-3xl font-bold">
+            Welcome back, {@current_user.username || @current_user.email}!
+          </h1>
+
+          <p class="text-base-content/70 mt-1">Explore our available trips</p>
+        </div>
+
+        <%= if @current_user.role == "admin" do %>
+          <.link href={~p"/trips/new"} class="btn btn-primary" id="create-trip-button">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5 mr-2"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Create Trip
+          </.link>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="text-center space-y-6">
+        <h1 class="text-4xl font-bold">Welcome to EarthScanner</h1>
+
+        <p class="text-lg text-base-content/70">Discover eco-friendly travel options</p>
+
+        <div class="flex gap-4 justify-center">
+          <a href={~p"/login"} class="btn btn-primary">Sign In</a>
+          <a href={~p"/register"} class="btn btn-outline">Create Account</a>
+        </div>
+      </div>
+    <% end %>
+    <!-- Trips Listing -->
+    <div>
+      <h2 class="text-2xl font-bold mb-6">Available Trips</h2>
+
+      <%= if @trips == [] do %>
+        <div class="text-center py-12 bg-base-200 rounded-lg">
+          <p class="text-lg text-base-content/70">No trips available yet. Check back soon!</p>
+        </div>
+      <% else %>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <%= for trip <- @trips do %>
+            <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
+              <%= if trip.main_picture do %>
+                <figure>
+                  <img
+                    src={trip.main_picture}
+                    alt={"#{trip.source_city} to #{trip.destination_city}"}
+                    class="w-full h-48 object-cover"
+                  />
+                </figure>
+              <% else %>
+                <% placeholder =
+                  AgileprojectWeb.TripViewHelpers.placeholder_for_transport(
+                    trip.transportation_mean
+                  ) %>
+                <div class={[
+                  "h-48 flex flex-col items-center justify-center gap-3 text-white text-center px-6",
+                  placeholder.gradient_classes
+                ]}>
+                  <div class="flex items-center justify-center size-14 rounded-full bg-white/15 backdrop-blur">
+                    <.icon name={placeholder.icon} class="size-7" />
+                  </div>
+
+                  <p class="text-sm font-semibold tracking-wide">{placeholder.label}</p>
+                </div>
+              <% end %>
+
+              <div class="card-body">
+                <h3 class="card-title">
+                  {trip.source_city} → {trip.destination_city}
+                  <div class="badge badge-secondary">
+                    {trip.transportation_mean |> String.capitalize()}
+                  </div>
+                </h3>
+
+                <div class="space-y-2 text-sm">
+                  <p>
+                    <strong>Departure:</strong> {Calendar.strftime(
+                      trip.departure_date,
+                      "%b %d, %Y"
+                    )}
+                  </p>
+
+                  <p>
+                    <strong>Arrival:</strong> {Calendar.strftime(trip.arrival_date, "%b %d, %Y")}
+                  </p>
+
+                  <p>
+                    <strong>Duration:</strong> {trip.duration_days} {if trip.duration_days == 1,
+                      do: "day",
+                      else: "days"}
+                  </p>
+                </div>
+
+                <div class="flex justify-between items-center mt-4">
+                  <div class="text-2xl font-bold text-primary">€{trip.price}</div>
+
+                  <div class="text-right">
+                    <div class="text-sm font-semibold">
+                      {trip.available_tickets - trip.sold_tickets} seats left
+                    </div>
+
+                    <div class="text-xs text-base-content/60">of {trip.available_tickets}</div>
+                  </div>
+                </div>
+
+                <div class="card-actions justify-end mt-4">
+                  <.link href={~p"/trips/#{trip.id}"} class="btn btn-primary btn-sm">
+                    View Details
+                  </.link>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</Layouts.app>

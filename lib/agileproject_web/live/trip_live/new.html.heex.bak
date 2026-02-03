@@ -1,0 +1,370 @@
+<div class="max-w-4xl mx-auto py-8 px-4">
+  <div class="mb-6">
+    <h1 class="text-3xl font-bold">Create New Trip</h1>
+    <p class="text-base-content/70 mt-2">Fill in the details to create a new trip offering</p>
+  </div>
+
+  <.form
+    for={@form}
+    id="trip-form"
+    phx-change="validate"
+    phx-submit="save"
+    class="space-y-6"
+    multipart
+  >
+    <!-- Transportation Mean -->
+    <div class="form-control">
+      <label class="label">
+        <span class="label-text font-semibold">Transportation Mean *</span>
+      </label>
+      <select
+        name="trip[transportation_mean]"
+        class="select select-bordered w-full"
+        required
+      >
+        <option value="">Select transportation type</option>
+        <option value="plane">Plane</option>
+        <option value="bus">Bus</option>
+        <option value="train">Train</option>
+      </select>
+      <.error :for={msg <- Enum.map(@form[:transportation_mean].errors, &translate_error(&1))}>
+        {msg}
+      </.error>
+    </div>
+    
+<!-- Source and Destination Cities -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">Source City *</span>
+        </label>
+        <input
+          type="text"
+          name="trip[source_city]"
+          value={@form[:source_city].value}
+          class="input input-bordered w-full"
+          placeholder="e.g., New York"
+          required
+        />
+        <.error :for={msg <- Enum.map(@form[:source_city].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">Destination City *</span>
+        </label>
+        <input
+          type="text"
+          name="trip[destination_city]"
+          value={@form[:destination_city].value}
+          class="input input-bordered w-full"
+          placeholder="e.g., London"
+          required
+        />
+        <.error :for={msg <- Enum.map(@form[:destination_city].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+    </div>
+    
+<!-- Departure and Arrival Times -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">Departure Date & Time *</span>
+          <span class="label-text-alt">When does the trip start?</span>
+        </label>
+        <input
+          type="datetime-local"
+          name="trip[departure_datetime]"
+          class="input input-bordered w-full"
+          required
+        />
+        <.error :for={msg <- Enum.map(@form[:departure_time].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">Arrival Date & Time *</span>
+          <span class="label-text-alt">When does the trip end?</span>
+        </label>
+        <input
+          type="datetime-local"
+          name="trip[arrival_datetime]"
+          class="input input-bordered w-full"
+          required
+        />
+        <.error :for={msg <- Enum.map(@form[:arrival_time].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+    </div>
+    
+<!-- Price -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">Price (€) *</span>
+        </label>
+        <input
+          type="number"
+          step="0.01"
+          min="0.01"
+          name="trip[price]"
+          value={@form[:price].value}
+          class="input input-bordered w-full"
+          placeholder="99.99"
+          required
+        />
+        <.error :for={msg <- Enum.map(@form[:price].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+    </div>
+    
+<!-- Available Tickets -->
+    <div class="form-control">
+      <label class="label">
+        <span class="label-text font-semibold">Available Tickets *</span>
+      </label>
+      <input
+        type="number"
+        min="1"
+        name="trip[available_tickets]"
+        value={@form[:available_tickets].value}
+        class="input input-bordered w-full"
+        placeholder="50"
+        required
+      />
+      <.error :for={msg <- Enum.map(@form[:available_tickets].errors, &translate_error(&1))}>
+        {msg}
+      </.error>
+    </div>
+    
+<!-- Trip Dates -->
+    <div class="form-control">
+      <label class="label">
+        <span class="label-text font-semibold">Trip Dates *</span>
+        <span class="label-text-alt">Select days when this trip will be available</span>
+      </label>
+
+      <div class="flex gap-2">
+        <input
+          type="date"
+          id="new-trip-date"
+          class="input input-bordered flex-1"
+          min={Date.utc_today() |> Date.to_iso8601()}
+          placeholder="Select a date"
+        />
+        <button
+          type="button"
+          class="btn btn-primary gap-2"
+          phx-click="add_trip_date"
+          onclick="
+            const dateInput = document.getElementById('new-trip-date');
+            if (dateInput.value) {
+              this.setAttribute('phx-value-date', dateInput.value);
+              this.dispatchEvent(new Event('click', { bubbles: true }));
+              dateInput.value = '';
+            }
+            return false;
+          "
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Add Date
+        </button>
+      </div>
+
+      <div :if={@trip_dates != []} class="space-y-2 mt-3">
+        <div
+          :for={{date, index} <- Enum.with_index(@trip_dates)}
+          class="flex items-center justify-between bg-base-200 p-3 rounded-lg"
+        >
+          <span class="font-medium">{Calendar.strftime(date, "%B %d, %Y")}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost btn-circle"
+            phx-click="remove_trip_date"
+            phx-value-index={index}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <.error :for={msg <- Enum.map(@form[:trip_dates].errors, &translate_error(&1))}>
+        {msg}
+      </.error>
+    </div>
+    
+<!-- Main Picture Upload -->
+    <div class="form-control">
+      <label class="label">
+        <span class="label-text font-semibold">Main Picture</span>
+        <span class="label-text-alt">Max 5MB (jpg, jpeg, png, gif)</span>
+      </label>
+
+      <div class="border-2 border-dashed border-base-300 rounded-lg p-4">
+        <label for="main-picture-upload" class="cursor-pointer">
+          <div class="text-center">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-12 w-12 mx-auto text-base-content/50"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            <p class="mt-2 text-sm">Click to upload main picture</p>
+          </div>
+          <input
+            type="file"
+            id="main-picture-upload"
+            phx-hook="Phoenix.LiveView.Upload"
+            data-phx-upload-ref={@uploads.main_picture.ref}
+            class="hidden"
+          />
+        </label>
+
+        <div :for={entry <- @uploads.main_picture.entries} class="mt-4">
+          <div class="flex items-center justify-between bg-base-200 p-3 rounded">
+            <div class="flex-1">
+              <p class="font-medium">{entry.client_name}</p>
+              <progress value={entry.progress} max="100" class="progress progress-primary w-full">
+                {entry.progress}%
+              </progress>
+            </div>
+            <button
+              type="button"
+              phx-click="cancel_upload"
+              phx-value-ref={entry.ref}
+              phx-value-upload="main_picture"
+              class="btn btn-sm btn-ghost btn-circle ml-2"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div
+            :for={err <- upload_errors(@uploads.main_picture, entry)}
+            class="text-error text-sm mt-1"
+          >
+            {error_to_string(err)}
+          </div>
+        </div>
+      </div>
+    </div>
+    
+<!-- Additional Pictures Upload -->
+    <div class="form-control">
+      <label class="label">
+        <span class="label-text font-semibold">Additional Pictures</span>
+        <span class="label-text-alt">Max 10 pictures, 5MB each</span>
+      </label>
+
+      <div class="border-2 border-dashed border-base-300 rounded-lg p-4">
+        <label for="additional-pictures-upload" class="cursor-pointer">
+          <div class="text-center">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-12 w-12 mx-auto text-base-content/50"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            <p class="mt-2 text-sm">Click to upload additional pictures</p>
+          </div>
+          <input
+            type="file"
+            id="additional-pictures-upload"
+            phx-hook="Phoenix.LiveView.Upload"
+            data-phx-upload-ref={@uploads.additional_pictures.ref}
+            multiple
+            class="hidden"
+          />
+        </label>
+
+        <div :if={@uploads.additional_pictures.entries != []} class="mt-4 space-y-2">
+          <div :for={entry <- @uploads.additional_pictures.entries}>
+            <div class="flex items-center justify-between bg-base-200 p-3 rounded">
+              <div class="flex-1">
+                <p class="font-medium">{entry.client_name}</p>
+                <progress
+                  value={entry.progress}
+                  max="100"
+                  class="progress progress-primary w-full"
+                >
+                  {entry.progress}%
+                </progress>
+              </div>
+              <button
+                type="button"
+                phx-click="cancel_upload"
+                phx-value-ref={entry.ref}
+                phx-value-upload="additional_pictures"
+                class="btn btn-sm btn-ghost btn-circle ml-2"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div
+              :for={err <- upload_errors(@uploads.additional_pictures, entry)}
+              class="text-error text-sm mt-1"
+            >
+              {error_to_string(err)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+<!-- Submit Buttons -->
+    <div class="flex gap-3 pt-4">
+      <button type="submit" class="btn btn-primary" id="submit-trip">
+        Create Trip
+      </button>
+      <.link href={~p"/"} class="btn btn-ghost">
+        Cancel
+      </.link>
+    </div>
+  </.form>
+</div>

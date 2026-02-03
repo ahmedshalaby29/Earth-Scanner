@@ -1,0 +1,623 @@
+<Layouts.app flash={@flash} current_user={@current_user}>
+  <div class="container mx-auto px-4 py-8">
+    <div class="mb-8">
+      <h1 class="text-4xl font-bold text-base-content mb-2">My Trips</h1>
+
+      <%= if @is_admin do %>
+        <p class="text-base-content/70">Manage your created trips and offers</p>
+      <% else %>
+        <p class="text-base-content/70">View your past and upcoming purchased trips</p>
+      <% end %>
+    </div>
+
+    <%= if @is_admin do %>
+      <!-- Admin View: Show Created Trips -->
+      <div class="space-y-12">
+        <!-- Upcoming Trips Section -->
+        <section>
+          <h2 class="text-2xl font-semibold text-base-content mb-6 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            Upcoming Trips
+          </h2>
+
+          <%= if @upcoming_trips == [] do %>
+            <div class="bg-base-200 rounded-lg p-8 text-center">
+              <p class="text-base-content/70">You don't have any upcoming trips.</p>
+            </div>
+          <% else %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="upcoming-trips">
+              <%= for trip <- @upcoming_trips do %>
+                <div
+                  id={"upcoming-trip-#{trip.id}"}
+                  class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow"
+                >
+                  <figure class="h-48 overflow-hidden">
+                    <%= if trip.main_picture do %>
+                      <img
+                        src={trip.main_picture}
+                        alt="Trip image"
+                        class="w-full h-full object-cover"
+                      />
+                    <% else %>
+                      <div class="w-full h-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-16 w-16 text-white opacity-50"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                          />
+                        </svg>
+                      </div>
+                    <% end %>
+                  </figure>
+
+                  <div class="card-body">
+                    <h3 class="card-title text-lg">
+                      {trip.source_city} → {trip.destination_city}
+                    </h3>
+
+                    <div class="space-y-2 text-sm text-base-content/70">
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          Departure: {Calendar.strftime(trip.departure_date, "%b %d, %Y")}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>Arrival: {Calendar.strftime(trip.arrival_date, "%b %d, %Y")}</span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                         <span>Price: €{Decimal.to_string(trip.price)}</span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                          />
+                        </svg>
+                        <span>
+                          Available: {trip.available_tickets - (trip.sold_tickets || 0)} / {trip.available_tickets}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="card-actions justify-end mt-4">
+                      <.link
+                        navigate={~p"/trips/#{trip.id}"}
+                        class="btn btn-primary btn-sm"
+                      >
+                        View Details
+                      </.link>
+                      <.link
+                        navigate={~p"/trips/#{trip.id}/edit"}
+                        class="btn btn-outline btn-sm"
+                      >
+                        Edit
+                      </.link>
+                    </div>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        </section>
+        <!-- Past Trips Section -->
+        <section>
+          <h2 class="text-2xl font-semibold text-base-content mb-6 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            Past Trips
+          </h2>
+
+          <%= if @past_trips == [] do %>
+            <div class="bg-base-200 rounded-lg p-8 text-center">
+              <p class="text-base-content/70">You don't have any past trips.</p>
+            </div>
+          <% else %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="past-trips">
+              <%= for trip <- @past_trips do %>
+                <div id={"past-trip-#{trip.id}"} class="card bg-base-100 shadow-xl opacity-75">
+                  <figure class="h-48 overflow-hidden">
+                    <%= if trip.main_picture do %>
+                      <img
+                        src={trip.main_picture}
+                        alt="Trip image"
+                        class="w-full h-full object-cover"
+                      />
+                    <% else %>
+                      <div class="w-full h-full bg-gradient-to-br from-base-300 to-base-400 flex items-center justify-center">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-16 w-16 text-base-content opacity-50"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                          />
+                        </svg>
+                      </div>
+                    <% end %>
+                  </figure>
+
+                  <div class="card-body">
+                    <h3 class="card-title text-lg">
+                      {trip.source_city} → {trip.destination_city}
+                    </h3>
+
+                    <div class="space-y-2 text-sm text-base-content/70">
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          Departure: {Calendar.strftime(trip.departure_date, "%b %d, %Y")}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>Arrival: {Calendar.strftime(trip.arrival_date, "%b %d, %Y")}</span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                         <span>Price: €{Decimal.to_string(trip.price)}</span>
+                      </div>
+                    </div>
+
+                    <div class="card-actions justify-end mt-4">
+                      <.link
+                        navigate={~p"/trips/#{trip.id}"}
+                        class="btn btn-ghost btn-sm"
+                      >
+                        View Details
+                      </.link>
+                    </div>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        </section>
+      </div>
+    <% else %>
+      <!-- Regular User View: Show Purchased Trips -->
+      <div class="space-y-12">
+        <!-- Upcoming Trips Section -->
+        <section>
+          <h2 class="text-2xl font-semibold text-base-content mb-6 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            Upcoming Trips
+          </h2>
+
+          <%= if @upcoming_tickets == [] do %>
+            <div class="bg-base-200 rounded-lg p-8 text-center">
+              <p class="text-base-content/70">You don't have any upcoming trips.</p>
+            </div>
+          <% else %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="upcoming-trips">
+              <%= for ticket <- @upcoming_tickets do %>
+                <div
+                  id={"upcoming-ticket-#{ticket.id}"}
+                  class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow"
+                >
+                  <figure class="h-48 overflow-hidden">
+                    <%= if ticket.trip.main_picture do %>
+                      <img
+                        src={ticket.trip.main_picture}
+                        alt="Trip image"
+                        class="w-full h-full object-cover"
+                      />
+                    <% else %>
+                      <div class="w-full h-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-16 w-16 text-white opacity-50"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                          />
+                        </svg>
+                      </div>
+                    <% end %>
+                  </figure>
+
+                  <div class="card-body">
+                    <h3 class="card-title text-lg">
+                      {ticket.trip.source_city} → {ticket.trip.destination_city}
+                    </h3>
+
+                    <div class="space-y-2 text-sm text-base-content/70">
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          Departure: {Calendar.strftime(ticket.trip.departure_date, "%b %d, %Y")}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          Arrival: {Calendar.strftime(ticket.trip.arrival_date, "%b %d, %Y")}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                         <span>Price: €{Decimal.to_string(ticket.total_price)}</span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                          />
+                        </svg>
+                         <span>Booking: {ticket.booking_reference}</span>
+                      </div>
+                    </div>
+
+                    <div class="card-actions justify-end mt-4">
+                      <.link
+                        navigate={~p"/trips/#{ticket.trip.id}"}
+                        class="btn btn-primary btn-sm"
+                      >
+                        View Details
+                      </.link>
+                    </div>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        </section>
+        <!-- Past Trips Section -->
+        <section>
+          <h2 class="text-2xl font-semibold text-base-content mb-6 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            Past Trips
+          </h2>
+
+          <%= if @past_tickets == [] do %>
+            <div class="bg-base-200 rounded-lg p-8 text-center">
+              <p class="text-base-content/70">You don't have any past trips.</p>
+            </div>
+          <% else %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="past-trips">
+              <%= for ticket <- @past_tickets do %>
+                <div id={"past-ticket-#{ticket.id}"} class="card bg-base-100 shadow-xl opacity-75">
+                  <figure class="h-48 overflow-hidden">
+                    <%= if ticket.trip.main_picture do %>
+                      <img
+                        src={ticket.trip.main_picture}
+                        alt="Trip image"
+                        class="w-full h-full object-cover"
+                      />
+                    <% else %>
+                      <div class="w-full h-full bg-gradient-to-br from-base-300 to-base-400 flex items-center justify-center">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-16 w-16 text-base-content opacity-50"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                          />
+                        </svg>
+                      </div>
+                    <% end %>
+                  </figure>
+
+                  <div class="card-body">
+                    <h3 class="card-title text-lg">
+                      {ticket.trip.source_city} → {ticket.trip.destination_city}
+                    </h3>
+
+                    <div class="space-y-2 text-sm text-base-content/70">
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          Departure: {Calendar.strftime(ticket.trip.departure_date, "%b %d, %Y")}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                          />
+                        </svg>
+                        <span>
+                          Arrival: {Calendar.strftime(ticket.trip.arrival_date, "%b %d, %Y")}
+                        </span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                         <span>Price: €{Decimal.to_string(ticket.total_price)}</span>
+                      </div>
+
+                      <div class="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          class="h-4 w-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                          />
+                        </svg>
+                         <span>Booking: {ticket.booking_reference}</span>
+                      </div>
+                    </div>
+
+                    <div class="card-actions justify-end mt-4">
+                      <.link
+                        navigate={~p"/trips/#{ticket.trip.id}"}
+                        class="btn btn-ghost btn-sm"
+                      >
+                        View Details
+                      </.link>
+                    </div>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        </section>
+      </div>
+    <% end %>
+  </div>
+</Layouts.app>

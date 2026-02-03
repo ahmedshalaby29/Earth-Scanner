@@ -1,0 +1,460 @@
+<Layouts.app flash={@flash} current_user={@current_user}>
+  <div class="max-w-4xl mx-auto py-8 px-4">
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold">Create New Trip</h1>
+
+      <p class="text-base-content/70 mt-2">Fill in the details to create a new trip offering</p>
+    </div>
+
+    <.form
+      for={@form}
+      id="trip-form"
+      phx-change="validate"
+      phx-submit="save"
+      class="space-y-6"
+      multipart
+      phx-debounce="500"
+    >
+      <!-- Transportation Mean -->
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">Transportation Mean *</span>
+        </label>
+        <select
+          id="trip-transportation_mean"
+          name="trip[transportation_mean]"
+          value={@form[:transportation_mean].value}
+          class="select select-bordered w-full"
+          required
+        >
+          <option value="">Select transportation type</option>
+
+          <option value="plane" selected={@form[:transportation_mean].value == "plane"}>
+            ✈️ Plane
+          </option>
+
+          <option value="bus" selected={@form[:transportation_mean].value == "bus"}>🚌 Bus</option>
+
+          <option value="train" selected={@form[:transportation_mean].value == "train"}>
+            🚆 Train
+          </option>
+        </select>
+        <.error :for={msg <- Enum.map(@form[:transportation_mean].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+      <!-- Source and Destination Cities -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">From (Source City) *</span>
+          </label>
+          <input
+            type="text"
+            name="trip[source_city]"
+            value={@form[:source_city].value}
+            class="input input-bordered w-full"
+            placeholder="e.g., New York"
+            required
+          />
+          <.error :for={msg <- Enum.map(@form[:source_city].errors, &translate_error(&1))}>
+            {msg}
+          </.error>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">To (Destination City) *</span>
+          </label>
+          <input
+            type="text"
+            name="trip[destination_city]"
+            value={@form[:destination_city].value}
+            class="input input-bordered w-full"
+            placeholder="e.g., London"
+            required
+          />
+          <.error :for={msg <- Enum.map(@form[:destination_city].errors, &translate_error(&1))}>
+            {msg}
+          </.error>
+        </div>
+      </div>
+      <!-- Departure and Arrival Dates -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">Departure Date *</span>
+          </label>
+          <input
+            type="date"
+            id="departure-date"
+            name="trip[departure_date]"
+            value={
+              case @form[:departure_date].value do
+                %Date{} = date -> Date.to_iso8601(date)
+                date when is_binary(date) -> date
+                _ -> nil
+              end
+            }
+            class="input input-bordered w-full"
+            min={Date.utc_today() |> Date.to_iso8601()}
+            phx-hook="DateSync"
+            required
+          />
+          <.error :for={msg <- Enum.map(@form[:departure_date].errors, &translate_error(&1))}>
+            {msg}
+          </.error>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">Arrival Date *</span>
+          </label>
+          <input
+            type="date"
+            id="arrival-date"
+            name="trip[arrival_date]"
+            value={
+              case @form[:arrival_date].value do
+                %Date{} = date -> Date.to_iso8601(date)
+                date when is_binary(date) -> date
+                _ -> nil
+              end
+            }
+            class="input input-bordered w-full"
+            min={
+              case @form[:departure_date].value do
+                %Date{} = date -> Date.to_iso8601(date)
+                date when is_binary(date) -> date
+                _ -> Date.utc_today() |> Date.to_iso8601()
+              end
+            }
+            required
+          />
+          <.error :for={msg <- Enum.map(@form[:arrival_date].errors, &translate_error(&1))}>
+            {msg}
+          </.error>
+        </div>
+      </div>
+      <!-- Price and CO2 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="form-control">
+          <label class="label"><span class="label-text font-semibold">💰 Price (€) *</span></label>
+          <div class="flex gap-2">
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              name="trip[price]"
+              id="trip-price"
+              value={
+                case @form[:price].value do
+                  %Decimal{} = decimal -> Decimal.to_string(decimal)
+                  value when is_binary(value) -> value
+                  value when is_number(value) -> to_string(value)
+                  _ -> nil
+                end
+              }
+              class="input input-bordered w-full"
+              placeholder="99.99"
+              required
+            />
+            <button
+              type="button"
+              phx-click={
+                JS.push("recommend_price",
+                  value: %{
+                    trip: %{
+                      transportation_mean: @form[:transportation_mean].value,
+                      departure_date: @form[:departure_date].value,
+                      arrival_date: @form[:arrival_date].value
+                    }
+                  }
+                )
+              }
+              id="recommend-price-btn"
+              class="btn btn-outline btn-secondary"
+              title="Get recommended price based on similar trips"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                />
+              </svg>
+              Recommend
+            </button>
+          </div>
+
+          <.error :for={msg <- Enum.map(@form[:price].errors, &translate_error(&1))}>
+            {msg}
+          </.error>
+
+          <%= if @recommended_price do %>
+            <div
+              class="mt-2 p-3 bg-info/10 border border-info rounded-lg"
+              id="recommended-price-display"
+            >
+              <div class="flex items-center gap-2">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="h-5 w-5 text-info"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <div>
+                  <p class="text-sm font-medium text-info">Recommended Price</p>
+
+                  <p class="text-lg font-bold text-info">
+                    €{Decimal.round(@recommended_price, 2) |> Decimal.to_string()}
+                  </p>
+
+                  <p class="text-xs text-base-content/70">
+                    Based on similar trips (same transport & duration ± 1 day)
+                  </p>
+                </div>
+              </div>
+            </div>
+          <% else %>
+            <%= if @recommended_price == false do %>
+              <div
+                class="mt-2 p-3 bg-warning/10 border border-warning rounded-lg"
+                id="no-similar-trips"
+              >
+                <div class="flex items-center gap-2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-5 w-5 text-warning"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
+                  </svg>
+                  <p class="text-sm font-medium text-warning">
+                    No similar trips found - enter transportation, departure and arrival dates first
+                  </p>
+                </div>
+              </div>
+            <% end %>
+          <% end %>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">🌍 CO₂ Emissions (kg) *</span>
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            name="trip[co2_degree]"
+            value={
+              case @form[:co2_degree].value do
+                %Decimal{} = decimal -> Decimal.to_string(decimal)
+                value when is_binary(value) -> value
+                value when is_number(value) -> to_string(value)
+                _ -> nil
+              end
+            }
+            class="input input-bordered w-full"
+            placeholder="50.5"
+            required
+          />
+          <.error :for={msg <- Enum.map(@form[:co2_degree].errors, &translate_error(&1))}>
+            {msg}
+          </.error>
+        </div>
+      </div>
+      <!-- Available Tickets -->
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">🎫 Available Tickets *</span>
+          <span class="label-text-alt">How many seats are available?</span>
+        </label>
+        <input
+          type="number"
+          min="1"
+          name="trip[available_tickets]"
+          value={
+            case @form[:available_tickets].value do
+              value when is_integer(value) -> value
+              value when is_binary(value) -> value
+              _ -> nil
+            end
+          }
+          class="input input-bordered w-full"
+          placeholder="50"
+          required
+        />
+        <.error :for={msg <- Enum.map(@form[:available_tickets].errors, &translate_error(&1))}>
+          {msg}
+        </.error>
+      </div>
+      <!-- Main Picture Upload -->
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">🖼️ Main Picture</span>
+          <span class="label-text-alt">Max 5MB (jpg, jpeg, png, gif)</span>
+        </label>
+        <div class="border-2 border-dashed border-base-300 rounded-lg p-6 hover:border-primary transition-colors">
+          <label for={@uploads.main_picture.ref} class="cursor-pointer">
+            <div class="text-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-12 w-12 mx-auto text-base-content/50"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+              <p class="mt-2 text-sm font-medium">Click to upload main picture</p>
+
+              <p class="mt-1 text-xs text-base-content/50">JPG, JPEG, PNG or GIF</p>
+            </div>
+          </label>
+           <.live_file_input upload={@uploads.main_picture} class="hidden" />
+          <div :for={entry <- @uploads.main_picture.entries} class="mt-4">
+            <div class="flex items-start gap-3 bg-base-200 p-3 rounded-lg">
+              <.live_img_preview entry={entry} class="w-16 h-16 object-cover rounded" />
+              <div class="flex-1">
+                <p class="font-medium text-sm">{entry.client_name}</p>
+
+                <p class="text-xs text-base-content/60">
+                  {Float.round(entry.client_size / 1024 / 1024, 2)} MB
+                </p>
+              </div>
+
+              <button
+                type="button"
+                phx-click="cancel_upload"
+                phx-value-ref={entry.ref}
+                phx-value-upload="main_picture"
+                class="btn btn-sm btn-ghost btn-circle"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div
+              :for={err <- upload_errors(@uploads.main_picture, entry)}
+              class="text-error text-sm mt-1"
+            >
+              {upload_error_to_string(err)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Additional Pictures Upload -->
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold">📸 Additional Pictures (Optional)</span>
+          <span class="label-text-alt">Max 10 pictures, 5MB each</span>
+        </label>
+        <div class="border-2 border-dashed border-base-300 rounded-lg p-6 hover:border-primary transition-colors">
+          <label for={@uploads.additional_pictures.ref} class="cursor-pointer">
+            <div class="text-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-12 w-12 mx-auto text-base-content/50"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+              <p class="mt-2 text-sm font-medium">Click to upload additional pictures</p>
+
+              <p class="mt-1 text-xs text-base-content/50">Up to 10 images</p>
+            </div>
+          </label>
+           <.live_file_input upload={@uploads.additional_pictures} class="hidden" />
+          <div :if={@uploads.additional_pictures.entries != []} class="mt-4 space-y-2">
+            <div :for={entry <- @uploads.additional_pictures.entries}>
+              <div class="flex items-start gap-3 bg-base-200 p-3 rounded-lg">
+                <.live_img_preview entry={entry} class="w-16 h-16 object-cover rounded" />
+                <div class="flex-1">
+                  <p class="font-medium text-sm">{entry.client_name}</p>
+
+                  <p class="text-xs text-base-content/60">
+                    {Float.round(entry.client_size / 1024 / 1024, 2)} MB
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  phx-click="cancel_upload"
+                  phx-value-ref={entry.ref}
+                  phx-value-upload="additional_pictures"
+                  class="btn btn-sm btn-ghost btn-circle"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div
+                :for={err <- upload_errors(@uploads.additional_pictures, entry)}
+                class="text-error text-sm mt-1"
+              >
+                {upload_error_to_string(err)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Submit Buttons -->
+      <div class="flex gap-3 pt-4">
+        <button type="submit" class="btn btn-primary btn-lg" id="submit-trip">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M5 13l4 4L19 7"
+            />
+          </svg>
+          Create Trip
+        </button>
+         <.link href={~p"/"} class="btn btn-ghost btn-lg">Cancel</.link>
+      </div>
+    </.form>
+  </div>
+</Layouts.app>

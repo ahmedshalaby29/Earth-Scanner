@@ -1,0 +1,78 @@
+<Layouts.app flash={@flash} current_user={@current_user}>
+  <div class="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8">
+      <div class="text-center">
+        <h1 class="text-5xl font-bold text-primary mb-2">EarthScanner</h1>
+
+        <p class="text-xl text-base-content/70">Eco-friendly Travel Platform</p>
+
+        <h2 class="mt-6 text-3xl font-bold">Sign in to your account</h2>
+
+        <p class="mt-2 text-sm text-base-content/60">
+          Or
+          <a href={~p"/register"} class="font-medium text-primary hover:text-primary-focus">
+            create a new account
+          </a>
+        </p>
+      </div>
+
+      <div class="card bg-base-100 shadow-xl">
+        <div class="card-body">
+          <.form for={@form} id="login-form" action={~p"/login"} method="post" class="space-y-6">
+            <.input
+              field={@form[:email]}
+              type="email"
+              label="Email address"
+              placeholder="you@example.com"
+              required
+            />
+            <.input
+              field={@form[:password]}
+              type="password"
+              label="Password"
+              placeholder="Enter your password"
+              required
+            />
+            <button type="submit" class="btn btn-primary btn-lg w-full">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5 mr-2"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"
+                />
+              </svg>
+              Sign in
+            </button>
+          </.form>
+
+          <div class="divider">New to EarthScanner?</div>
+
+          <a href={~p"/register"} class="btn btn-outline btn-lg w-full">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5 mr-2"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"
+              />
+            </svg>
+            Create Account
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layouts.app>

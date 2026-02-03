@@ -1,0 +1,54 @@
+stages:
+  - deploy
+
+deploy:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client git bash curl
+  script:
+    - set -e # Exit on any error
+    - set -x # Debug mode
+    - |
+      # Setup SSH
+      mkdir -p ~/.ssh
+      echo "$SSH_PRIVATE_KEY" | tr -d "\r" > ~/.ssh/id_rsa
+      chmod 600 ~/.ssh/id_rsa
+      ssh-keyscan -H 193.40.11.220 >> ~/.ssh/known_hosts
+    - |
+      # Deploy to server
+      # Pass GitLab CI/CD variables through SSH
+      ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -o ServerAliveInterval=60 ubuntu@193.40.11.220 "
+        set -x &&
+        . \$HOME/.asdf/asdf.sh &&
+        cd ~/agileproject &&
+        echo 'Discarding local changes and pulling latest changes...' &&
+        git fetch origin main &&
+        git reset --hard origin/main &&
+        git clean -fd &&
+        export MIX_ENV=prod &&
+        export DATABASE_URL='${DATABASE_URL:-ecto://postgres:postgres@127.0.0.1:5432/agileproject_dev}' &&
+        export SECRET_KEY_BASE='${SECRET_KEY_BASE}' &&
+        if [ -z \"\$SECRET_KEY_BASE\" ]; then echo 'ERROR: SECRET_KEY_BASE is not set!'; exit 1; fi &&
+        echo '=== Step 1: Installing dependencies ===' &&
+        mix deps.get --only prod &&
+        echo '✓ Dependencies installed' &&
+        echo '=== Step 2: Compiling application ===' &&
+        mix compile &&
+        echo '✓ Application compiled' &&
+        echo '=== Step 3: Building assets ===' &&
+        mix assets.deploy &&
+        echo '✓ Assets built' &&
+        echo '=== Step 4: Running database migrations ===' &&
+        mix ecto.migrate &&
+        echo '✓ Migrations completed' &&
+        echo '=== Step 5: Restarting application ===' &&
+        sudo systemctl restart agileproject &&
+        echo '✓ Application restarted' &&
+        echo '' &&
+        echo '==========================================' &&
+        echo '✓ Deployment completed successfully!' &&
+        echo '=========================================='
+      "

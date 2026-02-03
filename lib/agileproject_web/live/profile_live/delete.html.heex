@@ -1,0 +1,64 @@
+<Layouts.app flash={@flash} current_user={@current_user}>
+  <div class="max-w-2xl mx-auto">
+    <.header>
+      Delete Account
+      <:subtitle>Permanently remove your account and all associated data</:subtitle>
+    </.header>
+
+    <div class="card bg-base-100 shadow-xl mt-6">
+      <div class="card-body">
+        <div class="alert alert-warning mb-6">
+          <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
+          <div>
+            <h3 class="font-bold">Warning: This action cannot be undone!</h3>
+
+            <div class="text-sm mt-1">
+              Deleting your account will permanently remove:
+              <ul class="list-disc list-inside mt-2 ml-2">
+                <li>Your profile information</li>
+
+                <li>All associated data</li>
+
+                <li>Your account access</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">Confirm Account Deletion</span>
+          </label>
+          <p class="text-sm text-base-content/70 mb-4">
+            To confirm deletion, please type <span class="font-bold text-error">DELETE</span>
+            in the box below:
+          </p>
+
+          <input
+            type="text"
+            name="confirmation"
+            phx-keyup="validate_confirmation"
+            value={@confirmation_text}
+            placeholder="Type DELETE to confirm"
+            class="input input-bordered w-full"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="card-actions justify-end mt-6 gap-2">
+          <button type="button" phx-click="cancel" class="btn btn-ghost">Cancel</button>
+          <button
+            type="button"
+            phx-click="delete_account"
+            class={"btn btn-error #{if !@deletion_confirmed, do: "btn-disabled"}"}
+            disabled={!@deletion_confirmed}
+          >
+            Delete My Account
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layouts.app>
